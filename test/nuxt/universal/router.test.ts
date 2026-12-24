@@ -90,6 +90,27 @@ describe('universal router', () => {
 
     expect(router.currentRoute.value.path).toBe('/employment')
   })
+
+  it.each([
+    ['onBeforeRouteLeave', onBeforeRouteLeave],
+    ['onBeforeRouteUpdate', onBeforeRouteUpdate],
+  ])('should run `%s` guards until the component is unmounted', async (_name, registerGuard) => {
+    const router = useRouter()
+    const wrapper = await mountSuspended(defineComponent({
+      setup () {
+        registerGuard(to => to.path !== '/blocked')
+        return () => h('div')
+      },
+    }))
+
+    await router.push('/allowed')
+    await router.push('/blocked')
+    expect(router.currentRoute.value.path).toBe('/allowed')
+
+    wrapper.unmount()
+    await router.push('/blocked')
+    expect(router.currentRoute.value.path).toBe('/blocked')
+  })
 })
 
 const Probe = defineComponent({

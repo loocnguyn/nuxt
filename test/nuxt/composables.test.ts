@@ -24,7 +24,7 @@ import { callOnce } from '#app/composables/once'
 import { useLoadingIndicator } from '#app/composables/loading-indicator'
 import { useRouteAnnouncer } from '#app/composables/route-announcer'
 import { useAnnouncer } from '#app/composables/announcer'
-import { encodeRoutePath, encodeURL, resolveRouteObject, useRouter } from '#app/composables/router'
+import { encodeRoutePath, encodeURL, onBeforeRouteLeave, onBeforeRouteUpdate, resolveRouteObject, useRouter } from '#app/composables/router'
 import { useRuntimeHook } from '#app/composables/runtime-hook'
 import { loadPayload, preloadPayload, shouldLoadPayload } from '#app/composables/payload'
 import { NuxtPage } from '#components'
@@ -144,6 +144,8 @@ describe('composables', () => {
       'useRuntimeHook',
       'defineUseFetchAddon',
       'defineUseAsyncDataAddon',
+      'onBeforeRouteLeave',
+      'onBeforeRouteUpdate',
     ]
     const skippedComposables: string[] = [
       'addRouteMiddleware',
@@ -151,8 +153,6 @@ describe('composables', () => {
       'definePayloadReducer',
       'definePayloadReviver',
       'loadPayload',
-      'onBeforeRouteLeave',
-      'onBeforeRouteUpdate',
       'prefetchComponents',
       'preloadComponents',
       'preloadPayload',
@@ -1923,6 +1923,59 @@ describe('routing utilities: `useRoute`', () => {
     el.unmount()
     router.removeRoute('shared-a')
     router.removeRoute('shared-b')
+  })
+})
+
+describe('routing utilities: `onBeforeRouteLeave` and `onBeforeRouteUpdate`', () => {
+  it('should only run for the route record they are registered in (#37715)', async () => {
+    const calls: string[] = []
+    const createPage = (name: string, render: () => unknown) => defineComponent({
+      name,
+      setup () {
+        onBeforeRouteLeave((to, from) => { calls.push(`${name} leave: ${from.fullPath} -> ${to.fullPath}`) })
+        onBeforeRouteUpdate((to, from) => { calls.push(`${name} update: ${from.fullPath} -> ${to.fullPath}`) })
+        return render
+      },
+    })
+
+    const router = useRouter()
+    const removeRoutes = [
+      router.addRoute({
+        path: '/guards/:id',
+        component: createPage('parent', () => h('div', [h(NuxtPage)])),
+        children: [
+          { path: 'a', component: createPage('child', () => h('div', 'a')) },
+          { path: 'b', component: defineComponent({ render: () => h('div', 'b') }) },
+        ],
+      }),
+      router.addRoute({ path: '/guards-other', component: defineComponent({ render: () => h('div', 'other') }) }),
+    ]
+
+    const wrapper = await mountSuspended(defineComponent({ render: () => h(NuxtPage) }), { route: '/guards/1/a' })
+    onTestFinished(() => {
+      wrapper.unmount()
+      for (const removeRoute of removeRoutes) { removeRoute() }
+    })
+    await flushPromises()
+
+    await router.push('/guards/1/a?tab=details')
+    await flushPromises()
+    expect(calls.splice(0)).toEqual([
+      'parent update: /guards/1/a -> /guards/1/a?tab=details',
+      'child update: /guards/1/a -> /guards/1/a?tab=details',
+    ])
+
+    await router.push('/guards/1/b')
+    await flushPromises()
+    expect(calls.splice(0)).toEqual([
+      'child leave: /guards/1/a?tab=details -> /guards/1/b',
+      'parent update: /guards/1/a?tab=details -> /guards/1/b',
+    ])
+
+    await router.push('/guards-other')
+    await flushPromises()
+    expect(calls.splice(0)).toEqual(['parent leave: /guards/1/b -> /guards-other'])
+    expect(router.currentRoute.value.fullPath).toBe('/guards-other')
   })
 })
 

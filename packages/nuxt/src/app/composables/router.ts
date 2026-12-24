@@ -17,7 +17,7 @@ import { navigateToDefaults, tracingChannelNuxt } from '#build/nuxt.config.mjs'
 import { baseURL } from '#internal/nuxt/paths'
 import type { MakeSerializableObject } from '../../pages/runtime/utils'
 
-import { parseQuery, stringifyQuery } from '#build/pages'
+import { onBeforeRouteLeave as _onBeforeRouteLeave, onBeforeRouteUpdate as _onBeforeRouteUpdate, parseQuery, stringifyQuery } from '#build/pages'
 
 /**
  * Augmented by Nuxt with the router methods that `experimental.staticRoutes` or
@@ -79,17 +79,12 @@ export const useRoute: typeof _useRoute = (() => {
 
 /** @since 3.0.0 */
 export const onBeforeRouteLeave = (guard: NavigationGuard): void => {
-  const unsubscribe = useRouter().beforeEach((to, from, next) => {
-    if (to === from) { return }
-    return guard(to, from, next)
-  })
-  onScopeDispose(unsubscribe)
+  _onBeforeRouteLeave(guard)
 }
 
 /** @since 3.0.0 */
 export const onBeforeRouteUpdate = (guard: NavigationGuard): void => {
-  const unsubscribe = useRouter().beforeEach(guard)
-  onScopeDispose(unsubscribe)
+  _onBeforeRouteUpdate(guard)
 }
 
 export interface RouteMiddleware {
