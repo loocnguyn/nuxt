@@ -253,7 +253,9 @@ export default defineNuxtModule<ComponentsOptions>({
     if (!compilerComponentResolution) {
       addBuildPlugin(TreeShakeTemplatePlugin({ getComponents }), { client: false })
     }
-    if (!nuxt.options.dev) {
+    // inlined links bypass `mount()` stubs in the vitest nuxt environment; `test` alone would also cover e2e builds
+    const isVitestEnvironment = (nuxt.options as { testUtils?: { _fromVitestConfig?: boolean } }).testUtils?._fromVitestConfig
+    if (!nuxt.options.dev && !isVitestEnvironment) {
       addBuildPlugin(NuxtLinkSsrPlugin, { client: false })
       addBuildPlugin(NuxtLinkClientPlugin, { server: false })
     }

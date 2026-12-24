@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { mount, shallowMount } from '@vue/test-utils'
 import { Fragment, createElementBlock, createElementVNode, createSlots, createTextVNode, openBlock, renderList, resolveComponent, resolveDynamicComponent, shallowReactive, toDisplayString, withCtx } from 'vue'
 import type { Component } from 'vue'
 import { PatchFlags } from '@vue/shared'
@@ -11,6 +12,21 @@ import { createNuxtLinkBlock, createNuxtLinkVNode } from '#app/components/nuxt-l
 import { PageRouteSymbol } from '#app/components/injections'
 import routerOptions from '#build/router.options.mjs'
 import { withAllowedLogs, withAllowedLogsAsync } from '../capture-console.ts'
+import LinkStub from './link-stub.vue'
+
+describe('stubbing `<NuxtLink>` in a template', () => {
+  it('applies `global.stubs`', () => {
+    const wrapper = mount(LinkStub, { global: { stubs: { NuxtLink: { template: '<span class="stub"><slot /></span>' } } } })
+    expect(wrapper.html()).toContain('class="stub"')
+    expect(wrapper.find('a').exists()).toBe(false)
+  })
+
+  it('is stubbed by `shallowMount`', () => {
+    const wrapper = shallowMount(LinkStub)
+    expect(wrapper.find('nuxt-link-stub').exists()).toBe(true)
+    expect(wrapper.find('a').exists()).toBe(false)
+  })
+})
 
 describe('useLink', () => {
   let router: ReturnType<typeof useRouter>
